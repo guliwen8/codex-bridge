@@ -1,0 +1,68 @@
+{
+  "mode": "all_api",
+  "host": "127.0.0.1",
+  "port": 15722,
+  "authToken": "sk-local-codex-router-CHANGE_ME",
+  "clientAuth": {
+    "allowOpenAiBearer": true
+  },
+  "defaultModel": "gpt-5.5",
+  "catalog": {
+    "contextWindow": 258400,
+    "effectiveContextWindowPercent": 95,
+    "autoCompactPercent": 80
+  },
+  "models": [
+    {
+      "id": "gpt-5.4-mini",
+      "displayName": "DeepSeek V4 Pro",
+      "description": "DeepSeek V4 Pro through Chat Completions conversion.",
+      "api": "chat_completions",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "model": "deepseek-v4-pro",
+      "authMode": "api_key",
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "contextWindow": 1000000,
+      "priority": 2,
+      "dropParams": [
+        "response_format",
+        "parallel_tool_calls"
+      ]
+    },
+    {
+      "id": "gpt-5.3-codex",
+      "displayName": "MiniMax M3",
+      "description": "MiniMax M3 through Chat Completions conversion.",
+      "api": "chat_completions",
+      "baseUrl": "https://api.minimaxi.com/v1",
+      "model": "MiniMax-M3",
+      "authMode": "api_key",
+      "apiKeyEnv": "MINIMAX_API_KEY",
+      "contextWindow": 204800,
+      "priority": 1,
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "dropParams": [
+        "response_format",
+        "parallel_tool_calls"
+      ]
+    },
+    {
+      "id": "gpt-5.2",
+      "displayName": "GLM-5.1",
+      "description": "GLM-5.1 through Chat Completions conversion.",
+      "api": "chat_completions",
+      "baseUrl": "https://open.bigmodel.cn/api/paas/v4",
+      "model": "glm-5.1",
+      "authMode": "api_key",
+      "apiKeyEnv": "ZHIPUAI_API_KEY",
+      "contextWindow": 200000,
+      "priority": 2,
+      "dropParams": [
+        "parallel_tool_calls"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const rendererSource = readFileSync(resolve(__dirname, "../desktop/renderer/app.js"), "utf8");
+const htmlSource = readFileSync(resolve(__dirname, "../desktop/renderer/index.html"), "utf8");
+const preloadSource = readFileSync(resolve(__dirname, "../desktop/preload.cjs"), "utf8");
+
+test("desktop renderer keeps starting health state out of failed styling", () => {
+  assert.match(rendererSource, /const isStarting = Boolean\(health\?\.starting\);/);
+  assert.match(
+    rendererSource,
+    /classList\.toggle\("bad", Boolean\(health && !health\.ok && !isStarting\)\);/,
+  );
+  assert.match(rendererSource, /Router 正在启动/);
+});
+
+test("desktop renderer exposes update from sidebar without a dedicated page", () => {
+  assert.doesNotMatch(htmlSource, /data-section="updates"/);
+  assert.doesNotMatch(htmlSource, /id="updates"/);
+  assert.match(htmlSource, /id="checkUpdates"/);
+  assert.doesNotMatch(htmlSource, /id="installUpdate"/);
+  assert.match(preloadSource, /checkForUpdates: \(\) => ipcRenderer\.invoke\("updates:check"\)/);
+  assert.match(preloadSource, /installUpdate: \(\) => ipcRenderer\.invoke\("updates:install"\)/);
+  assert.match(rendererSource, /api\.checkForUpdates\(\)/);
+  assert.match(rendererSource, /api\.installUpdate\(\)/);
+  assert.match(htmlSource, /id="updateCurrentVersion"/);
+  assert.match(htmlSource, /id="updateSourceHost"/);
+  assert.match(htmlSource, /id="updateStatusLabel"/);
+  assert.match(htmlSource, /id="updateAssetName"/);
+  assert.match(htmlSource, /id="openUpdatesFolder"/);
+  assert.match(htmlSource, /id="updateRecoveryHint"/);
+  assert.match(htmlSource, /id="onboardingNotice"/);
+  assert.match(htmlSource, /id="onboardingTitle"/);
+  assert.match(htmlSource, /id="onboardingSteps"/);
+  assert.match(htmlSource, /id="onboardingPrev"/);
+  assert.match(htmlSource, /id="onboardingNext"/);
+  assert.match(htmlSource, /id="onboardingJump"/);
+  assert.match(htmlSource, /id="dismissOnboarding"/);
+  assert.match(rendererSource, /renderUpdateStatus\(\)/);
+  assert.match(rendererSource, /renderOnboarding\(\)/);
+  assert.match(rendererSource, /onboardingSteps\(\)/);
+  assert.match(rendererSource, /navigateToSection\(/);
+  assert.match(rendererSource, /updatePhaseLabel/);
+  assert.match(rendererSource, /updateRecoveryHint/);
+  assert.match(rendererSource, /api\.openFolder\("updates"\)/);
+  assert.match(rendererSource, /window\.confirm/);
+});
+
+test("desktop renderer exposes Claude Code controls and preload bridge methods", () => {
+  assert.match(htmlSource, /data-section="claude"/);
+  assert.match(htmlSource, /id="initializeClaude"/);
+  assert.match(htmlSource, /id="applyClaude"/);
+  assert.match(htmlSource, /id="restoreClaudeConfig"/);
+  assert.match(htmlSource, /id="openClaudeFolder"/);
+  assert.match(htmlSource, /id="claudeFileProxyMode"/);
+  assert.match(htmlSource, /id="claudeCompatibleCount"/);
+  assert.match(htmlSource, /id="claudeReasoningSummary"/);
+  assert.match(htmlSource, /id="claudeRouteWarnings"/);
+  assert.match(htmlSource, /id="claudeRouteDiagnostics"/);
+  assert.match(htmlSource, /id="configPreview"/);
+  assert.match(htmlSource, /id="configChangeAction"/);
+  assert.match(htmlSource, /id="configRollbackHint"/);
+  assert.match(htmlSource, /id="openConfigFolderDashboard"/);
+  assert.match(htmlSource, /id="exportConfigSnapshot"/);
+  assert.match(htmlSource, /id="rollbackLastConfig"/);
+  assert.match(htmlSource, /id="openSnapshotsFolder"/);
+  assert.match(htmlSource, /id="snapshotList"/);
+  assert.match(htmlSource, /id="snapshotDetailPanel"/);
+  assert.match(htmlSource, /id="snapshotDiff"/);
+  assert.match(htmlSource, /id="customCapabilitySummary"/);
+  assert.match(htmlSource, /id="customCapabilityWarnings"/);
+  assert.match(htmlSource, /id="providerMatrix"/);
+  assert.match(htmlSource, /id="secretStorageStatus"/);
+  assert.match(htmlSource, /id="migrateSecrets"/);
+  assert.match(htmlSource, /id="exportDiagnostics"/);
+  assert.match(preloadSource, /applyClaudeConfig: \(\) => ipcRenderer\.invoke\("claude:apply"\)/);
+  assert.match(preloadSource, /initializeClaude: \(\) => ipcRenderer\.invoke\("claude:initialize"\)/);
+  assert.match(preloadSource, /restoreClaudeConfig: \(\) => ipcRenderer\.invoke\("claude:restore"\)/);
+  assert.match(preloadSource, /migrateSecrets: \(\) => ipcRenderer\.invoke\("secrets:migrate"\)/);
+  assert.match(preloadSource, /exportDiagnostics: \(\) => ipcRenderer\.invoke\("diagnostics:export"\)/);
+  assert.match(preloadSource, /exportConfigSnapshot: \(\) => ipcRenderer\.invoke\("config:exportSnapshot"\)/);
+  assert.match(preloadSource, /rollbackLastConfigChange: \(\) => ipcRenderer\.invoke\("config:rollbackLast"\)/);
+  assert.match(preloadSource, /restoreConfigSnapshot: \(payload\) => ipcRenderer\.invoke\("config:restoreSnapshot", payload\)/);
+  assert.match(preloadSource, /getConfigSnapshot: \(fileName\) => ipcRenderer\.invoke\("config:getSnapshot", fileName\)/);
+  assert.match(rendererSource, /api\.initializeClaude\(\)/);
+  assert.match(rendererSource, /api\.applyClaudeConfig\(\)/);
+  assert.match(rendererSource, /api\.restoreClaudeConfig\(\)/);
+  assert.match(rendererSource, /api\.migrateSecrets\(\)/);
+  assert.match(rendererSource, /api\.exportDiagnostics\(\)/);
+  assert.match(rendererSource, /api\.exportConfigSnapshot\(\)/);
+  assert.match(rendererSource, /api\.rollbackLastConfigChange\(\)/);
+  assert.match(rendererSource, /api\.restoreConfigSnapshot\(\{/);
+  assert.match(rendererSource, /api\.getConfigSnapshot\(/);
+  assert.match(rendererSource, /api\.openFolder\("claude"\)/);
+  assert.match(rendererSource, /api\.openFolder\("snapshots"\)/);
+  assert.match(rendererSource, /claudeFileProxyMode: els\.claudeFileProxyMode\.value/);
+  assert.match(rendererSource, /renderSnapshotList\(\)/);
+  assert.match(rendererSource, /restoreSnapshot\(/);
+  assert.match(rendererSource, /showSnapshotDetail\(/);
+  assert.match(rendererSource, /renderSnapshotDetail\(/);
+  assert.match(rendererSource, /renderConfigPreview\(\)/);
+  assert.match(rendererSource, /renderConfigChangeStatus\(\)/);
+  assert.match(rendererSource, /renderCustomCapabilityHint\(\)/);
+  assert.match(rendererSource, /renderProviderMatrix\(\)/);
+  assert.match(rendererSource, /customProviderDiagnostics/);
+  assert.match(rendererSource, /providerMatrixRows/);
+  assert.match(rendererSource, /configChangeLabel/);
+  assert.match(rendererSource, /renderSecretStorage\(\)/);
+  assert.match(rendererSource, /renderClaudeDiagnostics\(\)/);
+  assert.match(rendererSource, /claudeRouteWarnings/);
+  assert.match(rendererSource, /supportsStructuredReasoningRoute/);
+  assert.match(rendererSource, /claudeExcludeReason/);
+});

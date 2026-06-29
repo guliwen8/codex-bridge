@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self';"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CodexBridge</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">CB</div>
+          <div>
+            <div class="brand-title">CodexBridge</div>
+            <div class="brand-subtitle">多模型本地网关</div>
+          </div>
+        </div>
+        <nav class="nav-list" aria-label="主导航">
+          <button class="nav-item active" data-section="dashboard">概览</button>
+          <button class="nav-item" data-section="models">模型</button>
+          <button class="nav-item" data-section="providers">密钥</button>
+          <button class="nav-item" data-section="stats">统计</button>
+          <button class="nav-item" data-section="codex">Codex</button>
+          <button class="nav-item" data-section="claude">Claude</button>
+          <button class="nav-item" data-section="logs">日志</button>
+        </nav>
+        <div class="sidebar-actions">
+          <button class="ghost-button full" id="checkUpdates">检查更新</button>
+          <button class="ghost-button full" id="openGitHub">GitHub</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <h1>CodexBridge 控制台</h1>
+            <p>在本机统一接入 Codex、Claude Code 与多个 API 模型，配置、诊断和更新都留在一个桌面控制台里。</p>
+          </div>
+          <div class="status-cluster">
+            <button class="ghost-button light small" id="restoreCodexConfig">恢复 Codex 配置</button>
+            <button class="ghost-button light small" id="recoverHistoryAccess">找回历史对话</button>
+            <span class="status-pill muted" id="routerStatus">Router 未启动</span>
+            <span class="status-pill muted" id="modeStatus">读取中</span>
+          </div>
+        </header>
+
+        <div class="toast hidden" id="toast"></div>
+        <div class="notice hidden" id="onboardingNotice">
+          <strong id="onboardingTitle">首次使用建议</strong>
+          <div id="onboardingCopy">建议先完成 4 步：选择模型、填写 API Key、写入 Codex / Claude 配置、最后再启动 Router。当前版本不会把你的密钥上传到云端，但本地配置仍建议定期导出快照。</div>
+          <div id="onboardingSteps"></div>
+          <div class="header-actions">
+            <button class="ghost-button light small" id="onboardingPrev">上一步</button>
+            <button class="ghost-button light small" id="onboardingNext">下一步</button>
+            <button class="ghost-button light small" id="onboardingJump">打开对应页面</button>
+            <button class="ghost-button light small" id="dismissOnboarding">我知道了</button>
+          </div>
+        </div>
+
+        <section class="section-panel" id="dashboard">
+          <div class="grid two overview-grid">
+            <article class="panel mode-panel">
+              <div class="panel-header">
+                <div>
+                  <h2>计费模式</h2>
+                  <p>决定 GPT、DeepSeek、Kimi 和自定义模型分别走订阅还是 API。</p>
+                </div>
+              </div>
+              <div class="mode-grid">
+                <button class="mode-card" data-mode="hybrid">
+                  <span class="mode-title">推荐：GPT 走订阅</span>
+                  <span class="mode-copy">GPT-5.5 / GPT-5.4 使用 Codex 登录态，DeepSeek、Kimi 和其他模型使用各自 API Key。</span>
+                </button>
+                <button class="mode-card" data-mode="all_api">
+                  <span class="mode-title">全部 API</span>
+                  <span class="mode-copy">所有模型都使用你配置的 API Key，适合统一走 API 或团队接口账户。</span>
+                </button>
+              </div>
+              <p class="mode-note">切换模式后，下面的模型栏和密钥状态会按当前选择自动刷新。</p>
+            </article>
+
+            <article class="panel run-panel">
+              <div class="panel-header">
+                <div>
+                  <h2>运行控制</h2>
+                  <p>常规流程：选模型 → 填密钥 → 更新配置 → 启动 Router → 重开 Codex 或 Claude Code。</p>
+                </div>
+              </div>
+              <div class="action-grid">
+                <button class="primary-button" id="initializeCodex">更新 Codex 配置</button>
+                <button class="ghost-button light" id="initializeClaude">更新 Claude Code 配置</button>
+              </div>
+              <button class="router-toggle" id="routerToggle" aria-pressed="false">
+                <span class="switch-track"><span></span></span>
+                <strong>Router 已关闭</strong>
+                <small>点击启动本地网关</small>
+              </button>
+              <div class="health-card" id="healthStatus">Router 健康检查：尚未检查</div>
+              <label class="option-toggle">
+                <input id="bypassSystemProxy" type="checkbox" />
+                <span>
+                  <strong>本应用绕过系统代理</strong>
+                  <small>遇到 502、fetch failed 或 VPN/代理冲突时可开启；只影响 CodexBridge Router。</small>
+                </span>
+              </label>
+            </article>
+          </div>
+
+          <div class="grid four metric-row">
+            <article class="metric">
+              <span class="metric-label">本机保存位置</span>
+              <strong id="rootDir">-</strong>
+              <p>这里不是模型地址。配置、密钥、模型选择、统计和日志统一保存在用户目录，更新或重新解压应用不会丢。</p>
+            </article>
+            <article class="metric">
+              <span class="metric-label">Codex 模型栏</span>
+              <strong><span id="selectedCount">0</span>/<span id="maxModels">5</span></strong>
+              <p>Codex 目前最多显示 5 个模型。</p>
+            </article>
+            <article class="metric">
+              <span class="metric-label">API Key 准备情况</span>
+              <strong id="keySummary">-</strong>
+              <p id="keySummaryDetail">只看当前模型栏里 DeepSeek、Kimi 等 API 模型需要的密钥。</p>
+            </article>
+            <article class="metric">
+              <span class="metric-label">最近调用</span>
+              <strong id="latestUsage">暂无</strong>
+              <p>来自 Router 日志解析。</p>
+            </article>
+          </div>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>更新状态</h2>
+                <p>显示当前更新来源、最近一次检查结果和即将下载的安装包信息，避免只靠弹窗确认。</p>
+              </div>
+              <div class="header-actions">
+                <button class="ghost-button light small" id="openUpdatesFolder">打开更新目录</button>
+              </div>
+            </div>
+            <div class="grid four metric-row">
+              <article class="metric">
+                <span class="metric-label">当前版本</span>
+                <strong id="updateCurrentVersion">-</strong>
+                <p>当前本机正在运行的版本。</p>
+              </article>
+              <article class="metric">
+                <span class="metric-label">更新来源</span>
+                <strong id="updateSourceHost">-</strong>
+                <p id="updateSourceDetail">尚未检查</p>
+              </article>
+              <article class="metric">
+                <span class="metric-label">最近状态</span>
+                <strong id="updateStatusLabel">未检查</strong>
+                <p id="updateStatusDetail">点击左侧“检查更新”后，这里会保留最近一次结果。</p>
+              </article>
+              <article class="metric">
+                <span class="metric-label">目标安装包</span>
+                <strong id="updateAssetName">-</strong>
+                <p id="updateAssetDetail">会显示平台匹配的便携包名与大小。</p>
+              </article>
+            </div>
+            <div class="notice" id="updateRecoveryHint">
+              更新失败时，这里会显示建议的恢复和重试路径。
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>配置变更与回滚</h2>
+                <p>保留最近一次配置写入或恢复动作，让用户知道刚才改了什么、如果不满意该往哪退。</p>
+              </div>
+              <div class="header-actions">
+                <button class="ghost-button light small" id="exportConfigSnapshot">导出配置快照</button>
+                <button class="ghost-button light small" id="rollbackLastConfig">从最近备份回滚</button>
+                <button class="ghost-button light small" id="openSnapshotsFolder">打开快照目录</button>
+                <button class="ghost-button light small" id="openConfigFolderDashboard">打开配置目录</button>
+              </div>
+            </div>
+            <div class="grid two overview-grid">
+              <article class="metric">
+                <span class="metric-label">最近动作</span>
+                <strong id="configChangeAction">尚无</strong>
+                <p id="configChangeDetail">执行写入或恢复后，这里会显示最近一次变更摘要。</p>
+              </article>
+              <article class="metric">
+                <span class="metric-label">回滚提示</span>
+                <strong id="configRollbackTitle">待命中</strong>
+                <p id="configRollbackHint">写入 Codex 或 Claude 配置后，这里会告诉你下一步如何撤回或继续调整。</p>
+              </article>
+            </div>
+            <div class="usage-table-block">
+              <div class="usage-grid">
+                <div class="usage-row header">
+                  <span>最近快照</span><span>时间</span><span>内容</span><span>恢复</span><span>操作</span>
+                </div>
+                <div id="snapshotList"></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel hidden" id="snapshotDetailPanel">
+            <div class="panel-header">
+              <div>
+                <h2 id="snapshotDetailTitle">快照详情</h2>
+                <p id="snapshotDetailMeta">选择某个快照后，这里会显示与当前配置的差异预览。</p>
+              </div>
+              <div class="header-actions">
+                <button class="ghost-button light small" id="closeSnapshotDetail">收起详情</button>
+              </div>
+            </div>
+            <div id="snapshotDiff"></div>
+          </article>
+        </section>
+
+        <section class="section-panel hidden" id="models">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>模型栏选择</h2>
+                <p>Codex 模型栏最多显示 5 个。拖动上方槽位可调整顺序，下方模型卡片负责加入或移除。</p>
+              </div>
+              <div class="header-actions">
+                <button class="primary-button small" id="saveModelSelectionPanel">保存选择</button>
+                <button class="ghost-button light small" id="openConfigFolder">打开配置目录</button>
+              </div>
+            </div>
+            <div class="selection-strip" id="selectedModels" aria-label="当前 Codex 模型栏槽位"></div>
+            <div class="model-pool" id="modelPool"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>配置变更预览</h2>
+                <p>这里显示“如果现在点保存/写入”，Codex 和 Claude 侧大概会看到什么，不用先改完再猜。</p>
+              </div>
+            </div>
+            <div id="configPreview"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="customFormTitle">添加自定义模型</h2>
+                <p id="customFormDescription">用于接入任何 OpenAI-compatible 服务商。显示名给 Codex 看，真实模型名发给服务商。</p>
+              </div>
+            </div>
+            <form class="custom-form" id="customModelForm">
+              <label>
+                <span>服务商名称</span>
+                <input id="customProviderName" placeholder="例如 My API / 火山方舟" />
+              </label>
+              <label>
+                <span>Codex 显示名</span>
+                <input id="customDisplayName" placeholder="例如 My Coder" />
+              </label>
+              <label>
+                <span>真实模型名</span>
+                <input id="customModelName" placeholder="例如 my-coder-v1" />
+              </label>
+              <label>
+                <span>Base URL</span>
+                <input id="customBaseUrl" placeholder="例如 https://api.example.com/v1" />
+              </label>
+              <label>
+                <span>获取 Key 链接，可选</span>
+                <input id="customKeyUrl" placeholder="例如 https://example.com/keys" />
+              </label>
+              <label>
+                <span>接口类型</span>
+                <select id="customApiType">
+                  <option value="chat_completions">Chat Completions</option>
+                  <option value="responses">Responses</option>
+                </select>
+              </label>
+              <label class="checkbox-field">
+                <input id="customImageInput" type="checkbox" checked />
+                <span>允许图片上传</span>
+                <small>关闭后，Codex 会把这个模型当作纯文本模型显示。</small>
+              </label>
+              <div class="form-help">
+                <strong>怎么填</strong>
+                <p>大多数国产模型选 Chat Completions；如果服务商明确支持 OpenAI Responses API，再选 Responses。</p>
+              </div>
+              <div class="notice" id="customCapabilityNotice">
+                <strong id="customCapabilitySummary">能力预估读取中</strong>
+                <div id="customCapabilityDetail">填写自定义 provider 后，这里会提示它更适合 Codex、Claude 还是仅建议作为实验接入。</div>
+                <div id="customCapabilityWarnings"></div>
+              </div>
+              <div class="form-actions">
+                <button class="primary-button" id="customSubmitButton" type="submit">添加模型</button>
+                <button class="plain-button hidden" id="cancelCustomEdit" type="button">取消编辑</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Provider 支持矩阵</h2>
+                <p>把当前内建和自定义 provider 的协议、鉴权、Claude 可见性与图片输入能力摆在一张表里，方便对外说明。</p>
+              </div>
+            </div>
+            <div id="providerMatrix"></div>
+          </article>
+        </section>
+
+        <section class="section-panel hidden" id="providers">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>API Key</h2>
+                <p>密钥只保存在本机用户目录下；如果系统加密存储可用会优先加密保存，否则才回退到本地配置文件。每张卡片单独保存，空输入不会覆盖旧密钥。</p>
+              </div>
+            </div>
+            <div class="notice" id="secretStorageNotice">
+              <strong id="secretStorageStatus">密钥存储状态读取中</strong>
+              <div id="secretStorageHint">如果系统加密存储可用，CodexBridge 会优先使用本机加密后端。</div>
+              <div class="action-grid codex-actions">
+                <button class="ghost-button light small hidden" id="migrateSecrets">迁移到加密存储</button>
+              </div>
+            </div>
+            <div class="provider-grid" id="providerGrid"></div>
+          </article>
+        </section>
+
+        <section class="section-panel hidden" id="stats">
+          <article class="panel stats-panel">
+            <div class="panel-header">
+              <div>
+                <h2>调用统计</h2>
+                <p>记录每次请求的入口模型、实际上游模型、状态码、耗时和 token。用于确认到底走了 GPT、DeepSeek、Kimi 还是其他 API。</p>
+              </div>
+            </div>
+            <div class="grid four stat-summary">
+              <article class="metric">
+                <span class="metric-label">总调用</span>
+                <strong id="statCalls">0</strong>
+              </article>
+              <article class="metric">
+                <span class="metric-label">总 Token</span>
+                <strong id="statTokens">0</strong>
+              </article>
+              <article class="metric">
+                <span class="metric-label">输入 Token</span>
+                <strong id="statPrompt">0</strong>
+              </article>
+              <article class="metric">
+                <span class="metric-label">输出 Token</span>
+                <strong id="statCompletion">0</strong>
+              </article>
+            </div>
+            <div class="usage-chart" id="usageChart"></div>
+            <div class="usage-table" id="usageTable"></div>
+          </article>
+        </section>
+
+        <section class="section-panel hidden" id="codex">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Codex 接入</h2>
+                <p>写入前会自动备份原来的 %USERPROFILE%\.codex\config.toml。</p>
+              </div>
+              <button class="ghost-button light" id="openCodexFolder">打开 Codex 目录</button>
+            </div>
+            <div class="notice">
+              CodexBridge 使用 Codex 内置 OpenAI provider，并通过 <code>openai_base_url</code> 指向本地 Router；混合模式和全部 API 模式的上游认证由模型路由决定。
+            </div>
+            <div class="action-grid codex-actions">
+              <button class="plain-button" id="generateCatalog">只生成模型目录</button>
+              <button class="plain-button" id="applyCodex">只写入 Codex 配置</button>
+            </div>
+          </article>
+        </section>
+
+        <section class="section-panel hidden" id="claude">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Claude Code 接入</h2>
+                <p>写入前会自动备份原来的 <code>~/.claude/settings.json</code>。</p>
+              </div>
+              <button class="ghost-button light" id="openClaudeFolder">打开 Claude 目录</button>
+            </div>
+            <div class="notice">
+              CodexBridge 会把 <code>ANTHROPIC_BASE_URL</code> 指向本地 Router，并写入本机 Router token。
+              为了避免跨客户端借用 Codex/OpenAI 订阅凭证，这里只会向 Claude Code 暴露 API 路由。
+            </div>
+            <div class="action-grid codex-actions">
+              <button class="plain-button" id="applyClaude">只写入 Claude Code 配置</button>
+              <button class="plain-button" id="restoreClaudeConfig">恢复 Claude Code 备份</button>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Claude 代理策略</h2>
+                <p>决定 Claude Code 里的 document / file / image 这类内容块，遇到 chat-completions 上游时如何处理。</p>
+              </div>
+            </div>
+            <label>
+              <span>文件代理模式</span>
+              <select id="claudeFileProxyMode">
+                <option value="compat">兼容模式：保留元信息并尽量降级转发</option>
+                <option value="strict">严格模式：遇到不兼容文件块直接拒绝</option>
+              </select>
+            </label>
+            <p class="mode-note" id="claudeFileProxyHint">
+              兼容模式适合先跑通企业网关；严格模式适合需要明确阻断文件类输入的环境。
+            </p>
+            <div class="usage-table-block">
+              <div class="usage-grid">
+                <div class="usage-row header">
+                  <span>模式</span><span>document / file</span><span>image(file_id)</span><span>适用场景</span><span>风险取向</span>
+                </div>
+                <div class="usage-row">
+                  <span>compat</span>
+                  <span>尽量保留元信息并降级转发</span>
+                  <span>转为兼容文本说明</span>
+                  <span>先跑通企业网关</span>
+                  <span>可用性优先</span>
+                </div>
+                <div class="usage-row">
+                  <span>strict</span>
+                  <span>检测到不兼容输入时直接拒绝</span>
+                  <span>直接拒绝</span>
+                  <span>安全边界更硬</span>
+                  <span>可控性优先</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Claude 路由诊断</h2>
+                <p>只显示当前可供 Claude Code 使用的 API 路由，以及每条路由的 reasoning 和文件代理能力。</p>
+              </div>
+            </div>
+            <div class="grid four metric-row">
+              <article class="metric">
+                <span class="metric-label">可用模型</span>
+                <strong id="claudeCompatibleCount">0</strong>
+                <p>只统计 `chat_completions + api_key` 路由。</p>
+              </article>
+              <article class="metric">
+                <span class="metric-label">文件代理</span>
+                <strong id="claudeFileProxySummary">-</strong>
+                <p>当前 Claude Code 文件块处理策略。</p>
+              </article>
+              <article class="metric">
+                <span class="metric-label">Reasoning 兼容</span>
+                <strong id="claudeReasoningSummary">-</strong>
+                <p>能直接吃结构化 reasoning 的路由数量。</p>
+              </article>
+              <article class="metric">
+                <span class="metric-label">排除路由</span>
+                <strong id="claudeExcludedCount">0</strong>
+                <p>例如订阅路由或非 Chat Completions 路由。</p>
+              </article>
+            </div>
+            <div id="claudeRouteWarnings"></div>
+            <div id="claudeRouteDiagnostics"></div>
+          </article>
+        </section>
+
+        <section class="section-panel hidden" id="logs">
+          <article class="panel logs-panel">
+            <div class="panel-header">
+              <div>
+                <h2>实时日志</h2>
+                <p>确认请求实际走到哪个 provider、哪个真实模型，以及按钮执行结果。</p>
+              </div>
+              <div class="header-actions">
+                <button class="ghost-button light small" id="exportDiagnostics">导出诊断快照</button>
+                <button class="primary-button small" id="copyDiagnostics">复制诊断信息</button>
+              </div>
+            </div>
+            <pre id="logOutput"></pre>
+          </article>
+        </section>
+      </main>
+    </div>
+    <script src="./app.js"></script>
+  </body>
+</html>
